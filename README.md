@@ -1,18 +1,20 @@
 # 决策队列 · Decision Queue
 
-> 一个给 AI 助手用的 Agent Skill：把待拍板事项收进一个队列文件，AI 一条一条地问，用户只回「定／不定／删」。
-> An Agent Skill that keeps all pending decisions in one queue file. The AI surfaces them one at a time; the user answers with a single word: yes / hold / drop.
+> 一个给 AI 助手用的 Agent Skill。v2 起升级为**决策参谋团**：AI 在后台并发侦察、参谋、调度，把待拍板事项与优化机会提前准备好，在决策者大脑刚空出来的时机一条一条递过去，决策权始终交回决策者。
+> An Agent Skill for human–AI collaboration. Since v2 it runs a background **decision staff**: subagents continuously dig up pending decisions and optimization opportunities, prepare each into a one-sentence brief with a recommendation, and surface exactly one at the right moment — never a dumped list, never nagging.
 
 ## 这是什么
 
-跟 AI 长期协作时，待拍板事项会散落在各个对话和任务里，越积越多；而人的**决策带宽有限**——一次面对一串待决问题，往往哪个都定不下来。
+跟 AI 长期协作时，瓶颈往往不在执行，而在**决策带宽**：待拍板事项散落在各个对话里越积越多，一次面对一串问题哪个都定不好；AI 干活等待的空档里，人的大脑又闲着。
 
-决策队列的做法很简单：
+- **v1** 把待拍板事项收进一个队列文件，AI 一条一条问。
+- **v2（决策参谋团）** 在此之上加一支后台子代理群：
+  - **侦察层**并发扫描待办、项目状态、截止风险、优化机会（走弯路、重复造轮子、结构可更合理），持续发掘、无固定上限；
+  - **参谋层**排序、过滤掉 AI 自己能定的执行事项，把每条准备成「一句话事项＋建议＋依据＋代价＋预演追问」，过质量四关；
+  - **调度代理**持续对比候选池与当前项目/对话进度，决定何时递哪一条（纠偏最高优先、截止按期、优化顺势、待办填空）；
+  - **递送层**把开口轮次安排在对的时刻：派活转身即时递为主力，决策快递子代理补长等待空档，结果回来只说相关，同时只许一条未答。
 
-1. 所有待拍板事项收进**一个 Markdown 队列文件**，一条一项；
-2. AI 在合适的时机一条一条地问：语音通话开场先问一句「现在有空过一下决策队列吗？」，干活等结果的空档顺带提一条；
-3. 用户每次只回一个字：**定**（照办）／**不定**（搁置，不催）／**删**（移出队列）；
-4. 一次约 5 条封顶，同一通电话说过没空就不再问。
+双脑分工是地基：**决策端是用户，执行端是 AI**。目标是平衡点——决策脑不空闲，也不被多个决策同时压垮，每条决策都高质量。平时参谋团只轻量备货、**不主动发消息打扰**；递送只发生在工作/通话时段内。递送时不给「定/不定/删」式选项菜单，直接把事项与建议递过去，决策权交回决策者。
 
 完整规则见 [SKILL.md](SKILL.md)，简明上手见 [使用说明.md](使用说明.md)，队列文件模板在 [templates/决策队列模板.md](templates/决策队列模板.md)。
 
@@ -34,29 +36,27 @@ npx skills add Mtxxx-droid/decision-queue
 
 ```
 .
-├── SKILL.md               # skill 本体：核心规则全文
+├── SKILL.md               # skill 本体：参谋团机制全文
 ├── README.md              # 本文件
 ├── 使用说明.md             # 给人看的简明说明
 ├── templates/
-│   └── 决策队列模板.md      # 空白队列文件模板
+│   └── 决策队列模板.md      # 队列文件模板（分型＋状态机＋递送日志）
 └── LICENSE                # MIT
 ```
 
-## 规则摘要
+## 机制摘要
 
-| # | 规则 |
-|---|------|
-| 1 | 一个队列文件集中存放，一条一项，聊完标状态＋日期 |
-| 2 | 通话开场先问「有空过队列吗」，急事优先，不强行前置 |
-| 3 | 一次只推进一项，一次约 5 条封顶，禁止整包倾倒 |
-| 4 | 回答只有三种：定／不定／删 |
-| 5 | 间隙提问只顺带于汇报时；相关决定即时问，无关的只在空档提 |
-| 6 | 同一通电话说过一次没空，本通电话不再问 |
-| 7 | 用户忙时话要简单，不堆细节 |
+| 层 | 干什么 |
+|---|---|
+| 侦察 | 并发扫描待办/项目/截止/优化机会，持续发掘无上限 |
+| 参谋 | 排序、过滤、一句话备货、质量四关 |
+| 调度 | 候选池 vs 当前进度，决定何时递哪条（纠偏＞截止＞优化＞待办） |
+| 递送 | 派活转身即时递、快递补长等待、结果只说相关、一条未答封顶 |
+| 纪律 | 不给选项菜单、决策权交回、被打断先回应再补话、平时不打扰 |
 
 ## English Summary
 
-**Decision Queue** is an Agent Skill for human–AI collaboration. Pending decisions pile up across chats and tasks, while human decision bandwidth is scarce. This skill keeps every pending decision in a single Markdown queue file. The AI asks about them **one at a time** — at the start of a voice call (only if the user has time), or slipped into idle gaps while background work runs. Each item gets a one-word answer: **yes** (do it), **hold** (park it, no nagging), or **drop** (remove it). Max ~5 items per round; if the user says they're busy, the AI won't ask again in that call. Full rules in [SKILL.md](SKILL.md).
+**Decision Queue v2** is an Agent Skill built on a two-brain model: the human is the decision brain, the AI is the execution brain, and the goal is the balance point where the decision brain is neither idle nor overloaded. A background staff of subagents scouts pending decisions and optimization opportunities (detours, reinvented wheels, structural improvements), prepares each item as a one-sentence brief with a recommendation, evidence, cost, and rehearsed follow-ups, and a scheduler compares the candidate pool against current project and conversation progress to pick what to surface next. Delivery is timed to moments when the decision brain just freed up — right after dispatching work, or via a delayed "decision courier" subagent during long waits — one item at a time, never appended to unrelated result reports, and never as a yes/hold/drop menu: the decision always returns to the decider. Off-hours the staff only prepares silently and never pushes notifications. Full rules in [SKILL.md](SKILL.md).
 
 ## License
 
